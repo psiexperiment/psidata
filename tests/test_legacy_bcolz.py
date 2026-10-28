@@ -1,5 +1,9 @@
 import numpy as np
 import pandas as pd
+import pytest
+
+# The legacy reader needs blosc (the legacy-bcolz-backend extra), not bcolz.
+pytest.importorskip('blosc')
 
 from psidata.recording import Recording
 
