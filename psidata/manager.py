@@ -152,7 +152,9 @@ def process_files(glob_pattern, fn, folder, cb='tqdm', mode='process',
                 if halt_on_error:
                     raise
                 errors.append((filename, e))
-                print(f'Error processing {filename}')
+                # Include the error itself; the filename alone gives no clue
+                # what went wrong.
+                print(f'Error processing {filename}\n    {type(e).__name__}: {e}')
             finally:
                 plt.close('all')
         else:
