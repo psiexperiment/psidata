@@ -1,7 +1,6 @@
 import logging
 log = logging.getLogger(__name__)
 
-from collections import Counter
 import functools
 from pathlib import Path
 import yaml
@@ -112,8 +111,8 @@ class Recording:
             the value is not unique across all trials:
                 * None raises a ValueError
                 * `'first'` returns the value for the first trial
-                * `'last'` returns the value for the last trial
-                * `'frequency'` returns the most common value
+                * `'last'` returns the value for the last (final) trial
+                * `'frequency'` returns the value used on the most trials
 
         Returns
         -------
@@ -129,24 +128,28 @@ class Recording:
         '''
         table = getattr(self, self._setting_table)
         try:
-            values = np.unique(table[setting_name])
+            # Keep trial order. `np.unique` sorts, which made 'first' and 'last'
+            # the smallest and largest values rather than the values for the
+            # first and last trials.
+            values = pd.Series(table[setting_name]).reset_index(drop=True)
         except KeyError:
             if default is not UNSET:
                 return default
             else:
                 raise
-        if len(values) != 1:
-            if reconcile is None:
-                raise ValueError(f'{setting_name} is not unique across all epochs.')
-            elif reconcile == 'first':
-                value = values[0]
-            elif reconcile == 'last':
-                value = values[-1]
-            elif reconcile == 'frequency':
-                value = Counter(values).most_common()[0][0]
-        else:
-            value = values[0]
-        return value
+        unique = pd.unique(values)
+        if len(unique) <= 1:
+            return unique[0]
+        if reconcile is None:
+            raise ValueError(f'{setting_name} is not unique across all epochs.')
+        elif reconcile == 'first':
+            return values.iloc[0]
+        elif reconcile == 'last':
+            return values.iloc[-1]
+        elif reconcile == 'frequency':
+            # Count every trial, not each distinct value once.
+            return values.value_counts().index[0]
+        raise ValueError(f'Unsupported reconcile "{reconcile}"')
 
     def get_setting_default(self, setting_name, default):
         '''
