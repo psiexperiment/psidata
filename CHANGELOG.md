@@ -3,6 +3,9 @@
 ## [Unreleased]
 - Fix `process_files` finding nothing when given the path to a single
   recording (a zip, or an unzipped folder with io.json)
+- Declare the packages psidata imports (jmespath, joblib, matplotlib,
+  psiaudio, scipy, tqdm), which a fresh install was missing
+- Run the tests on GitHub, and publish to PyPI only if they pass
 
 ## [0.1.5]
 - Implement support for reading Bcolz data without bcolz installed
