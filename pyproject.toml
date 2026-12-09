@@ -18,6 +18,13 @@ dependencies = [
     "numpy",
 	"pandas",
 	"pyyaml",
+	# Imported at module level by dataset, manager and signal.
+	"jmespath",
+	"joblib",
+	"matplotlib",
+	"psiaudio",
+	"scipy",
+	"tqdm",
 ]
 dynamic = ["version"]
 
@@ -41,3 +48,6 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools_scm]
 write_to = "src/psidata/version.py"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
