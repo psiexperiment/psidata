@@ -4,7 +4,7 @@ log = logging.getLogger(__name__)
 import fnmatch
 import json
 import os
-from pathlib import Path
+from pathlib import Path, PurePath
 
 from joblib import Parallel, delayed
 from tqdm.auto import tqdm
@@ -66,25 +66,36 @@ def add_default_options(parser):
                         help='Dataset manager to use')
 
 
+def is_recording(path):
+    '''
+    True if path is a psiexperiment recording: a zip, or an unzipped folder
+    containing io.json. A folder named after the zip it holds (the layout
+    `CombinedZipDatasetManager` saves results into) is not a recording.
+    '''
+    path = Path(path)
+    if path.is_dir():
+        return (path / 'io.json').exists()
+    return path.suffix == '.zip'
+
+
 def default_find_paths(folder, glob_pattern):
-    # Adds a shortcut for situations where the full path to a single data
-    # folder is provided.
+    '''
+    Yield the recordings in folder that match glob_pattern. If folder is
+    itself a recording, yield it if its name matches the last part of
+    glob_pattern (e.g., `*trf*` of `**/*trf*`).
+    '''
     folder = Path(folder).resolve()
-    if fnmatch.fnmatch(folder.name, glob_pattern):
-        yield folder.name
+    if is_recording(folder):
+        if fnmatch.fnmatch(folder.name, PurePath(glob_pattern).name):
+            yield folder
+        else:
+            log.warning('%s does not match %s; skipping', folder,
+                        glob_pattern)
         return
 
     for filename in folder.glob(glob_pattern):
-        if filename.suffix == '.md5':
-            # Skip the MD5 checksum files
-            continue
-        if filename.is_dir():
-            # Make sure that it is actually a psiexperiment recording
-            if not (filename / 'io.json').exists():
-                continue
-        elif filename.suffix != '.zip':
-            continue
-        yield filename
+        if is_recording(filename):
+            yield filename
 
 
 def process_files(glob_pattern, fn, folder, cb='tqdm', mode='process',
