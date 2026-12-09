@@ -1,6 +1,6 @@
 import pytest
 
-from psidata.manager import default_find_paths, is_recording
+from psidata.manager import default_find_paths, is_recording, matches_include, process_files
 
 
 PATTERN = '**/*trf*'
@@ -70,3 +70,32 @@ def test_parent_folder(combined_zip, unzipped, tmp_path):
 
 def test_parent_folder_no_match(combined_zip):
     assert find(combined_zip.parent.parent, '**/*abr_io*') == []
+
+
+@pytest.mark.parametrize('include, expected', [
+    (None, True),
+    ([], True),
+    (['*freefield*'], True),
+    (['*G024-3*'], True),
+    (['*G020-1*'], False),
+    (['*G020-1*', '*trf*'], True),
+    # Case-sensitive, and the pattern must match the whole name.
+    (['*FREEFIELD*'], False),
+    (['G024-3'], False),
+])
+def test_matches_include(combined_zip, include, expected):
+    assert matches_include(combined_zip, include) == expected
+
+
+def test_process_files_include(combined_zip, tmp_path):
+    seen = []
+
+    def fn(filename, manager):
+        seen.append(filename)
+
+    for include, expected in ((['*G020-1*'], []), ('*G024-3*', [combined_zip.resolve()])):
+        seen.clear()
+        process_files(PATTERN, fn, tmp_path, cb=None, mode='reprocess',
+                      dataset_manager='combined-zip',
+                      include=include, halt_on_error=True)
+        assert seen == expected

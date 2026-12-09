@@ -64,6 +64,11 @@ def add_default_options(parser):
     parser.add_argument('--dataset-manager', type=str, default='combined-zip',
                         choices=DATASET_MANAGERS.keys(),
                         help='Dataset manager to use')
+    parser.add_argument('--include', type=str, action='append', metavar='PATTERN',
+                        help='Only process recordings whose name matches this '
+                        'pattern (e.g., "*freefield*" or "*G020-1*"; quote it '
+                        'so the shell does not expand it). Case-sensitive. '
+                        'Repeat to include recordings matching any of them.')
 
 
 def is_recording(path):
@@ -98,10 +103,22 @@ def default_find_paths(folder, glob_pattern):
             yield filename
 
 
+def matches_include(path, include):
+    '''
+    True if the name of the recording at path matches any of the glob patterns
+    in include (case-sensitive), or if include is empty or None.
+    '''
+    if not include:
+        return True
+    name = PurePath(path).name
+    return any(fnmatch.fnmatchcase(name, pattern) for pattern in include)
+
+
 def process_files(glob_pattern, fn, folder, cb='tqdm', mode='process',
                   halt_on_error=False, logging_level=None,
                   expected_suffixes=None, n_jobs=1, dataset_manager='split',
-                  pathfinder=default_find_paths, manager_kw=None):
+                  pathfinder=default_find_paths, manager_kw=None,
+                  include=None):
     '''
     Parameters
     ----------
@@ -110,7 +127,13 @@ def process_files(glob_pattern, fn, folder, cb='tqdm', mode='process',
         If provided, will be passed to the dataset manager class at
         initialization. Useful for modifying the default file template
         generated.
+    include : {None, str, list of str}
+        If provided, only recordings whose name matches one of these glob
+        patterns (e.g., `*freefield*` or `*G020-1*`) are processed, on top
+        of `glob_pattern`. Matching is case-sensitive.
     '''
+    if isinstance(include, str):
+        include = [include]
 
     if manager_kw is None:
         manager_kw = {}
@@ -149,6 +172,8 @@ def process_files(glob_pattern, fn, folder, cb='tqdm', mode='process',
 
     jobs = []
     for filename in pathfinder(folder, glob_pattern):
+        if not matches_include(filename, include):
+            continue
         if n_jobs == 1:
             try:
                 if _process_file(filename):
